@@ -17,7 +17,8 @@ import {
   sagePublicError,
   sageSyncWriteDecision,
 } from "@/lib/sage";
-import { decryptSagePasswordDetailed, encryptSagePassword } from "@/lib/sage-password";
+import { encryptSagePassword } from "@/lib/sage-password";
+import { sageAuthForConnection } from "@/lib/sage-oauth.server";
 import {
   fetchSageLedgerStatement,
   mapSageToFinancialInputs,
@@ -236,14 +237,19 @@ export async function executeSageSync(input: {
       throw new Error("Sage company id is missing on the connection");
 
     const row = await readClient(input.clientId);
-    const decrypted = decryptSagePasswordDetailed(String(conn.password_enc ?? ""));
-    const password = decrypted.plain;
     const apiKey = process.env.SAGE_SA_API_KEY?.trim() ?? "";
+    const prepared = await sageAuthForConnection({
+      clientId: input.clientId,
+      username,
+      passwordEnc: String(conn.password_enc ?? ""),
+      companyId,
+      apiKey,
+    });
     // A null financial_year_start_month is resolved from FinancialYear/GetCurrent
     // inside the fetch (a March–February company must not use the calendar year).
     const clientMarket = marketForClient(row);
     const ledger = await fetchSageLedgerStatement(
-      { username, password, apiKey, companyId },
+      prepared.auth,
       new Date(),
       fyStartMonth(row.financial_year_start_month),
       fetch,
@@ -251,7 +257,9 @@ export async function executeSageSync(input: {
     );
     // Sage accepted the login, so a legacy (API-key) ciphertext is re-written
     // with SAGE_SA_PASSWORD_KEY. Best effort: a failure here never fails sync.
-    if (decrypted.needsReencrypt) await reencryptSagePassword(input.clientId, password);
+    if (prepared.needsReencrypt && prepared.reencryptPlain) {
+      await reencryptSagePassword(input.clientId, prepared.reencryptPlain);
+    }
     const fields = fieldsFrom(ledger, clientMarket);
     const prev =
       row.financials && typeof row.financials === "object" && !Array.isArray(row.financials)

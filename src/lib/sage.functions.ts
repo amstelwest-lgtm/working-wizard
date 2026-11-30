@@ -5,7 +5,10 @@ import { assertClientScope } from "@/lib/assert-client-scope";
 import { getSupabaseAdminOrNull, supabaseAdmin } from "@/integrations/supabase/client.server";
 import { encryptSagePassword } from "@/lib/sage-password";
 import { executeSageSync } from "@/lib/sage-sync.server";
+import { beginSageOauthSession } from "@/lib/sage-oauth.server";
+import { sageOauthConfigured } from "@/lib/sage-oauth";
 import {
+  SAGE_CONNECTION_UNAVAILABLE,
   listSageCompanies,
   sageConnectionInsert,
   sageCredentialsConfigured,
@@ -26,7 +29,7 @@ const connectInput = z.object({
 export const getSageConfig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
-    return { configured: sageCredentialsConfigured() };
+    return { configured: sageCredentialsConfigured(), oauth: sageOauthConfigured() };
   });
 
 export type SageStatus = {
@@ -204,6 +207,35 @@ export const connectSage = createServerFn({ method: "POST" })
       companyName: validated.company.companyName,
       username: row.username,
     };
+  });
+
+export const beginSageOauth = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        clientId: z.string().uuid(),
+        returnPath: z.string().max(300).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    assertClientScope(context.actingAsClientId, data.clientId);
+    const { data: client } = await context.supabase
+      .from("clients")
+      .select("id")
+      .eq("id", data.clientId)
+      .maybeSingle();
+    if (!client) throw new Error("Client not found");
+    try {
+      return await beginSageOauthSession({
+        clientId: data.clientId,
+        returnPath: data.returnPath ?? null,
+      });
+    } catch {
+      console.error("[sage] oauth start failed");
+      throw new Error(SAGE_CONNECTION_UNAVAILABLE);
+    }
   });
 
 export const disconnectSage = createServerFn({ method: "POST" })

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
+  beginSageOauth,
   connectSage,
   disconnectSage,
   getSageConfig,
@@ -14,12 +15,36 @@ import { Unlink, CheckCircle2, AlertCircle, Loader2, RefreshCw } from "lucide-re
 import { BrandConnectButton } from "@/components/brand-connect-button";
 import {
   SAGE_NO_COMPANIES_MESSAGE,
+  SAGE_SIGN_IN_NEEDED,
   initialSageCompanyId,
   sageSyncPopulatedFields,
   type SageCompanyProof,
 } from "@/lib/sage";
 import { SAGE_NOT_SYNCED_HINT } from "@/lib/connect-books-copy";
 import { useConnectionProbe } from "@/lib/use-connection-probe";
+
+function SageOauthConnectButton({
+  oauth,
+  busy,
+  onClick,
+}: {
+  oauth: boolean;
+  busy: boolean;
+  onClick: () => void;
+}) {
+  if (!oauth) return null;
+  return (
+    <button
+      type="button"
+      data-sage-oauth="connect"
+      className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#0B5FFF] px-4 text-sm font-semibold text-white hover:bg-[#2563EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5FFF] disabled:cursor-not-allowed disabled:opacity-60"
+      disabled={busy}
+      onClick={onClick}
+    >
+      {busy ? "Opening Sage…" : "Connect with Sage"}
+    </button>
+  );
+}
 
 type Props = {
   clientId: string | null;
@@ -49,6 +74,9 @@ export function SageConnectCard({
   const doConnect = useServerFn(connectSage);
   const doDisconnect = useServerFn(disconnectSage);
   const doSync = useServerFn(triggerSageSync);
+  const startOauth = useServerFn(beginSageOauth);
+  const [oauth, setOauth] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState(false);
 
   const { gate, configured, status, reload, clear } = useConnectionProbe<SageStatus>({
     clientId,
@@ -60,6 +88,7 @@ export function SageConnectCard({
         checkConfig({ data: undefined as never }),
         fetchStatus({ data: { clientId: clientId! } }),
       ]);
+      setOauth(cfg.oauth === true);
       return { configured: cfg.configured, status: next };
     },
   });
@@ -158,6 +187,23 @@ export function SageConnectCard({
     }
   };
 
+  const handleSageOauth = async () => {
+    if (!clientId || oauthBusy) return;
+    setOauthBusy(true);
+    try {
+      const here =
+        typeof window === "undefined" ? "" : `${window.location.pathname}${window.location.search}`;
+      const { authUrl } = await startOauth({ data: { clientId, returnPath: here } });
+      if (!authUrl.startsWith("https://id.sage.com/authorize?")) {
+        throw new Error(SAGE_SIGN_IN_NEEDED);
+      }
+      window.location.assign(authUrl);
+    } catch (err) {
+      setOauthBusy(false);
+      toast.error(err instanceof Error ? err.message : SAGE_SIGN_IN_NEEDED);
+    }
+  };
+
   const handleDisconnect = async () => {
     if (!clientId || !confirm("Disconnect Sage? Figures already on the board stay.")) return;
     setDisconnecting(true);
@@ -185,7 +231,7 @@ export function SageConnectCard({
     );
   }
 
-  if (gate === "coming_soon" || configured === false) {
+  if ((gate === "coming_soon" || configured === false) && !oauth) {
     return (
       <div className="ledger-connect ledger-connect--dashed" data-sage-connect="soon" data-connection-state="coming_soon">
         <p className="ledger-connect__kicker">Sage · Coming soon</p>
@@ -213,10 +259,12 @@ export function SageConnectCard({
             <p className="ledger-connect__name">
               {status.companyName ?? `Company ${status.companyId}`}
             </p>
-            <p className="ledger-connect__meta ledger-connect__meta--flush">
-              {isError
-                ? `Error: ${status.syncError?.slice(0, 80) ?? "unknown"}`
-                : status.syncError?.trim() || "Connected. No Sage statement yet."}
+            <p className="ledger-connect__meta ledger-connect__meta--flush" data-sage-signin={status.syncError === SAGE_SIGN_IN_NEEDED ? "" : undefined}>
+              {status.syncError === SAGE_SIGN_IN_NEEDED
+                ? SAGE_SIGN_IN_NEEDED
+                : isError
+                  ? `Error: ${status.syncError?.slice(0, 80) ?? "unknown"}`
+                  : status.syncError?.trim() || "Connected. No Sage statement yet."}
             </p>
             <p id="sage-empty-sync" className="ledger-connect__meta">
               {emptySyncMessage ??
@@ -250,6 +298,11 @@ export function SageConnectCard({
             </button>
           </div>
         </div>
+        {oauth ? (
+          <div style={{ marginTop: 12 }}>
+            <SageOauthConnectButton oauth={oauth} busy={oauthBusy} onClick={() => void handleSageOauth()} />
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -259,7 +312,8 @@ export function SageConnectCard({
       <div className="ledger-connect ledger-connect--panel" data-sage-connect="start">
         <p className="ledger-connect__kicker">Sage Accounting</p>
         <p className="ledger-connect__hint">{SAGE_NOT_SYNCED_HINT}</p>
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <SageOauthConnectButton oauth={oauth} busy={oauthBusy} onClick={() => void handleSageOauth()} />
           <BrandConnectButton brand="sage" onClick={() => setShowForm(true)} />
         </div>
       </div>
@@ -346,7 +400,8 @@ export function SageConnectCard({
           {lookupError}
         </p>
       ) : null}
-      <div style={{ marginTop: 12 }}>
+      <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <SageOauthConnectButton oauth={oauth} busy={oauthBusy} onClick={() => void handleSageOauth()} />
         {chooseCompany ? (
           <BrandConnectButton
             brand="sage"

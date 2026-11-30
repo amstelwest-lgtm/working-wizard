@@ -78,6 +78,7 @@ import { Route as ApiQboCallbackRouteImport } from './routes/api/qbo/callback'
 import { Route as ApiResendClientSourceInboundRouteImport } from './routes/api/resend/client-source-inbound'
 import { Route as ApiResendWebhookRouteImport } from './routes/api/resend/webhook'
 import { Route as ApiSageSyncRouteImport } from './routes/api/sage/sync'
+import { Route as IntegrationsSageCallbackRouteImport } from './routes/integrations/sage/callback'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api/stripe/webhook'
 import { Route as ApiXeroCallbackRouteImport } from './routes/api/xero/callback'
 import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
@@ -448,6 +449,11 @@ const ApiSageSyncRoute = ApiSageSyncRouteImport.update({
   path: '/api/sage/sync',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IntegrationsSageCallbackRoute = IntegrationsSageCallbackRouteImport.update({
+  id: '/integrations/sage/callback',
+  path: '/integrations/sage/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   id: '/api/stripe/webhook',
   path: '/api/stripe/webhook',
@@ -548,6 +554,7 @@ export interface FileRoutesByFullPath {
   '/api/resend/client-source-inbound': typeof ApiResendClientSourceInboundRoute
   '/api/resend/webhook': typeof ApiResendWebhookRoute
   '/api/sage/sync': typeof ApiSageSyncRoute
+  '/integrations/sage/callback': typeof IntegrationsSageCallbackRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/xero/callback': typeof ApiXeroCallbackRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -624,6 +631,7 @@ export interface FileRoutesByTo {
   '/api/resend/client-source-inbound': typeof ApiResendClientSourceInboundRoute
   '/api/resend/webhook': typeof ApiResendWebhookRoute
   '/api/sage/sync': typeof ApiSageSyncRoute
+  '/integrations/sage/callback': typeof IntegrationsSageCallbackRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/xero/callback': typeof ApiXeroCallbackRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -702,6 +710,7 @@ export interface FileRoutesById {
   '/api/resend/client-source-inbound': typeof ApiResendClientSourceInboundRoute
   '/api/resend/webhook': typeof ApiResendWebhookRoute
   '/api/sage/sync': typeof ApiSageSyncRoute
+  '/integrations/sage/callback': typeof IntegrationsSageCallbackRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
   '/api/xero/callback': typeof ApiXeroCallbackRoute
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
@@ -780,6 +789,7 @@ export interface FileRouteTypes {
     | '/api/resend/client-source-inbound'
     | '/api/resend/webhook'
     | '/api/sage/sync'
+    | '/integrations/sage/callback'
     | '/api/stripe/webhook'
     | '/api/xero/callback'
     | '/lovable/email/suppression'
@@ -856,6 +866,7 @@ export interface FileRouteTypes {
     | '/api/resend/client-source-inbound'
     | '/api/resend/webhook'
     | '/api/sage/sync'
+    | '/integrations/sage/callback'
     | '/api/stripe/webhook'
     | '/api/xero/callback'
     | '/lovable/email/suppression'
@@ -933,6 +944,7 @@ export interface FileRouteTypes {
     | '/api/resend/client-source-inbound'
     | '/api/resend/webhook'
     | '/api/sage/sync'
+    | '/integrations/sage/callback'
     | '/api/stripe/webhook'
     | '/api/xero/callback'
     | '/lovable/email/suppression'
@@ -993,6 +1005,7 @@ export interface RootRouteChildren {
   ApiResendClientSourceInboundRoute: typeof ApiResendClientSourceInboundRoute
   ApiResendWebhookRoute: typeof ApiResendWebhookRoute
   ApiSageSyncRoute: typeof ApiSageSyncRoute
+  IntegrationsSageCallbackRoute: typeof IntegrationsSageCallbackRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiXeroCallbackRoute: typeof ApiXeroCallbackRoute
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
@@ -1486,6 +1499,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSageSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/integrations/sage/callback': {
+      id: '/integrations/sage/callback'
+      path: '/integrations/sage/callback'
+      fullPath: '/integrations/sage/callback'
+      preLoaderRoute: typeof IntegrationsSageCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/stripe/webhook': {
       id: '/api/stripe/webhook'
       path: '/api/stripe/webhook'
@@ -1633,6 +1653,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiResendClientSourceInboundRoute: ApiResendClientSourceInboundRoute,
   ApiResendWebhookRoute: ApiResendWebhookRoute,
   ApiSageSyncRoute: ApiSageSyncRoute,
+  IntegrationsSageCallbackRoute: IntegrationsSageCallbackRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiXeroCallbackRoute: ApiXeroCallbackRoute,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,

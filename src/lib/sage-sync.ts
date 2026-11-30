@@ -1,10 +1,12 @@
 /**
- * Sage Business Cloud Accounting (South Africa) statement pull.
- * Basic auth + apikey query. No OAuth.
+ * Sage Business Cloud Accounting statement pull.
+ * Bearer when a Sage Account access token is on the auth object.
+ * Basic auth remains when it is not. apikey stays on the query string.
  *
  * Host: sageApiBase() — SAGE_SA_BASE_URL, default https://accounting.sageone.co.za/api/2.0.0
  */
 import { SAGE_SA_LIVE_API_BASE, sageApiBase } from "@/lib/sage-config";
+import { SAGE_SIGN_IN_NEEDED } from "@/lib/sage";
 import {
   finalizeCollections,
   olderThanCurrentMonth,
@@ -49,6 +51,12 @@ export type SageAuth = {
   password: string;
   apiKey: string;
   companyId: string;
+  /** Set when this connection has a Sage Account access token. */
+  accessToken?: string | null;
+  /** One refresh per auth object after a 401. */
+  oauthRetried?: boolean;
+  /** Persist the rotated refresh token, then return the new access token. */
+  refreshAccessToken?: () => Promise<string | null>;
 };
 
 export type SagePnL = {
@@ -141,6 +149,15 @@ export function redactSageSecrets(text: string, secrets: string[] = []): string 
 
 export function sageBasicAuthHeader(username: string, password: string): string {
   return `Basic ${Buffer.from(`${username}:${password}`, "utf8").toString("base64")}`;
+}
+
+/** Bearer when an access token is present. Otherwise the existing Basic header. */
+export function sageAuthorizationHeader(
+  auth: Pick<SageAuth, "username" | "password" | "accessToken">,
+): string {
+  const token = auth.accessToken?.trim();
+  if (token) return `Bearer ${token}`;
+  return sageBasicAuthHeader(auth.username, auth.password);
 }
 
 export function sageRequestUrl(
@@ -972,28 +989,47 @@ export class SageApiError extends Error {
   }
 }
 
-async function sageCall(
+export async function sageCall(
   auth: SageAuth,
   path: string,
   init: { method: "GET" | "POST"; body?: Record<string, unknown>; query?: Record<string, string> },
   fetchImpl: typeof fetch,
 ): Promise<unknown> {
   const url = sageRequestUrl(path, auth, init.query);
-  const headers: Record<string, string> = {
-    Authorization: sageBasicAuthHeader(auth.username, auth.password),
-    Accept: "application/json",
+  const send = () => {
+    const headers: Record<string, string> = {
+      Authorization: sageAuthorizationHeader(auth),
+      Accept: "application/json",
+    };
+    if (init.body) headers["Content-Type"] = "application/json";
+    return fetchImpl(url, {
+      method: init.method,
+      headers,
+      body: init.body ? JSON.stringify(init.body) : undefined,
+    });
   };
-  if (init.body) headers["Content-Type"] = "application/json";
-  const response = await fetchImpl(url, {
-    method: init.method,
-    headers,
-    body: init.body ? JSON.stringify(init.body) : undefined,
-  });
+  let response = await send();
+  if (
+    response.status === 401 &&
+    auth.accessToken?.trim() &&
+    auth.refreshAccessToken &&
+    !auth.oauthRetried
+  ) {
+    auth.oauthRetried = true;
+    const next = await auth.refreshAccessToken().catch(() => null);
+    if (next?.trim()) {
+      auth.accessToken = next.trim();
+      response = await send();
+    }
+  }
   const text = await response.text();
   if (!response.ok) {
-    const secrets = [auth.password, auth.apiKey, auth.username];
+    const secrets = [auth.password, auth.apiKey, auth.username, auth.accessToken ?? ""];
     const detail = redactSageSecrets(text.replace(/\s+/g, " ").slice(0, 180), secrets);
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
+      throw new SageApiError(SAGE_SIGN_IN_NEEDED, response.status);
+    }
+    if (response.status === 403) {
       throw new SageApiError(
         "Sage rejected the login or API key. Overview figures were left unchanged.",
         response.status,
