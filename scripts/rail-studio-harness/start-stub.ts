@@ -301,6 +301,9 @@ export function getRequest() {
   return new Request("http://127.0.0.1/");
 }
 
+/** Sage Account OAuth sets the PKCE state cookie. The harness never calls it. */
+export function setCookie() {}
+
 export function createStartHandler() {
   return () => new Response("harness-local", { status: 404 });
 }
