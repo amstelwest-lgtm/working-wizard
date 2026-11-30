@@ -316,6 +316,9 @@ export const SAGE_NO_COMPANIES_MESSAGE = "This Sage login cannot see any compani
 /** Shown when Sage cannot run. Never names an environment variable. */
 export const SAGE_CONNECTION_UNAVAILABLE = "Sage connection not available yet";
 
+/** Shown when Sage Accounting answers 401. Sign in with Sage Account. */
+export const SAGE_SIGN_IN_NEEDED = "Sage sign-in needed. Connect with Sage to continue.";
+
 /** Strip operator hints (SAGE_SA_API_KEY and the like) before a user sees the text. */
 export function sagePublicError(message: string): string {
   return /SAGE_[A-Z0-9_]+/.test(message) ? SAGE_CONNECTION_UNAVAILABLE : message;
